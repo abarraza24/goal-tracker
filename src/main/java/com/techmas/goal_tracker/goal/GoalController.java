@@ -12,6 +12,7 @@ package com.techmas.goal_tracker.goal;
 //@RequestMapping: every address in this class starts with /api/goals
 
 import com.techmas.goal_tracker.checkin.CheckInRepository;
+import com.techmas.goal_tracker.milestone.MilestoneRepository;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -27,15 +28,17 @@ import java.util.List;
 @RequestMapping("/api/goals")
 public class GoalController {
 
-    // The Map and the AtomicLong are gone. The two repos replaces them
+    // Repos for goals and their associated records
     private final GoalRepository goals;
     private final CheckInRepository checkIns;
+    private final MilestoneRepository milestones;
 
     // Spring creates the repos so we never write "new GoalRepo()"
     // and passes them in here when it creates the controller
-    public GoalController(GoalRepository goals, CheckInRepository checkIns){
+    public GoalController(GoalRepository goals, CheckInRepository checkIns, MilestoneRepository milestones){
         this.goals = goals;
         this.checkIns = checkIns;
+        this.milestones = milestones;
     }
 
     //GET /api/goals --> every goal, as JSON list, status 200.
@@ -75,8 +78,11 @@ public class GoalController {
     public void delete(@PathVariable Long id){
 
        Goal goal = get(id);  //reuses the method above, 404 included
-       checkIns.deleteByGoal(goal); // first the check ins that point at the goal
-       goals.delete(goal); //then the goal itself
+        // Delete associated child records
+       checkIns.deleteByGoal(goal);
+       milestones.deleteByGoal(goal);
+
+       goals.delete(goal); //then the goal itself (parent)
     }
 
     // The 404 for "no such goals" in one place

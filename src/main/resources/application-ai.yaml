@@ -8,6 +8,37 @@ spring:
     google:
       genai:
         api-key: ${GEMINI_API_KEY}
+
         chat:
           model: gemini-3.5-flash-lite
           max-output-tokens: 1000
+
+
+---
+# Enable embeddings and vector search when Oracle is also active
+spring:
+  config:
+    activate:
+      on-profile: oracle
+
+  ai:
+    model:
+      embedding.text: google-genai
+
+    google:
+      genai:
+        embedding:
+          api-key: ${GEMINI_API_KEY}
+          text:
+            model: gemini-embedding-2
+            dimensions: 768
+
+    vectorstore:
+      type: oracle
+
+      oracle:
+        table-name: CHECK_IN_VECTORS
+        dimensions: 768
+        distance-type: COSINE
+        index-type: NONE
+        initialize-schema: true

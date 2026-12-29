@@ -17,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+
+import java.util.Map;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,11 +30,15 @@ public class CheckInController {
     // check-ins to save and load: spring Passes them in, Like in GoalController
     private final GoalRepository goals;
     private final CheckInRepository checkIns;
+    private final CheckInSearch search;
 
-    public CheckInController(GoalRepository goals, CheckInRepository checkIns){
+    public CheckInController(GoalRepository goals, CheckInRepository checkIns, CheckInSearch search){
         this.goals = goals;
         this.checkIns = checkIns;
+        this.search = search;
     }
+
+
 
     // GET -> one goal's check-ins, newest week first. 404 if there's no such goal.
     @GetMapping
@@ -65,8 +71,53 @@ public class CheckInController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already check in for the week of " + weekOf);
         }
 
-        // 5. Save it, and send back the stored check-in
-        return checkIns.save(new CheckIn(goal, weekOf, request.onTrack(), request.note()));
+        //5. Save the check in first so it receives a db ID
+        CheckIn saved = checkIns.save(
+                new CheckIn(
+                        goal,
+                        weekOf,
+                        request.onTrack(),
+                        request.note()
+                )
+        );
+
+        //6. Generate and store embedding if search is enabled
+        search.add(saved);
+
+        //7. Return the original saved check in
+        return saved;
+    }
+
+    @GetMapping("/search")
+    public List<CheckInSearch.Match> search(@PathVariable Long goalId, @RequestParam String q) {
+
+        if (q.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "q can't be empty"
+            );
+        }
+
+        Goal goal = findGoal(goalId);
+
+        return search.findMatches(goal, q);
+    }
+
+    // Generate embeddings for existing check-ins.
+    @PostMapping("/reindex")
+    public Map<String, Integer> reindex(@PathVariable Long goalId) {
+
+        // 1. Make sure the goal exists.
+        Goal goal = findGoal(goalId);
+
+        // 2. Retrieve all existing check-ins.
+        List<CheckIn> existing = checkIns.findByGoalOrderByWeekOfDesc(goal);
+
+        // 3. Generate and store their embeddings.
+        int indexed = search.addAll(existing);
+
+        // 4. Return how many notes were indexed.
+        return Map.of("indexed", indexed);
     }
 
 

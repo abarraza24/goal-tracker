@@ -11,6 +11,9 @@ spring:
       audio.transcription: none
       audio.speech: none
 
+    vectorstore:
+      type: none
+
   datasource:
     url: jdbc:h2:file:./data/goals
 
@@ -25,3 +28,15 @@ spring:
 logging:
   level:
     web: debug
+
+
+---
+# Embedding connections are only needed with Oracle and AI together
+spring:
+  config:
+    activate:
+      on-profile: "!oracle | !ai"
+
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.google.genai.autoconfigure.embedding.GoogleGenAiEmbeddingConnectionAutoConfiguration

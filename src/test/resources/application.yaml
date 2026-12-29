@@ -11,3 +11,13 @@ spring:
       image: none
       audio.transcription: none
       audio.speech: none
+
+    # Disable Oracle vector storage during tests
+    vectorstore:
+      type: none
+
+
+    # Tests should not initialize a real Gemini embedding connection
+  autoconfigure:
+     exclude:
+        - org.springframework.ai.model.google.genai.autoconfigure.embedding.GoogleGenAiEmbeddingConnectionAutoConfiguration

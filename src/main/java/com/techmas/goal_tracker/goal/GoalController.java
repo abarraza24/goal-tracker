@@ -13,6 +13,7 @@ package com.techmas.goal_tracker.goal;
 
 import com.techmas.goal_tracker.checkin.CheckInRepository;
 import com.techmas.goal_tracker.milestone.MilestoneRepository;
+import com.techmas.goal_tracker.checkin.CheckInSearch;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,13 +33,17 @@ public class GoalController {
     private final GoalRepository goals;
     private final CheckInRepository checkIns;
     private final MilestoneRepository milestones;
+    private final CheckInSearch search;
 
     // Spring creates the repos so we never write "new GoalRepo()"
     // and passes them in here when it creates the controller
-    public GoalController(GoalRepository goals, CheckInRepository checkIns, MilestoneRepository milestones){
+    public GoalController(GoalRepository goals, CheckInRepository checkIns, MilestoneRepository milestones,
+            CheckInSearch search) {
+
         this.goals = goals;
         this.checkIns = checkIns;
         this.milestones = milestones;
+        this.search = search;
     }
 
     //GET /api/goals --> every goal, as JSON list, status 200.
@@ -75,19 +80,27 @@ public class GoalController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    public void delete(@PathVariable Long id){
+    public void delete(@PathVariable Long id) {
 
-       Goal goal = get(id);  //reuses the method above, 404 included
-        // Delete associated child records
-       checkIns.deleteByGoal(goal);
-       milestones.deleteByGoal(goal);
+        // 1. Find the goal or return 404.
+        Goal goal = get(id);
 
-       goals.delete(goal); //then the goal itself (parent)
+        // 2. Remove associated vector embeddings.
+        search.removeGoal(goal);
+
+        // 3. Delete associated check-ins.
+        checkIns.deleteByGoal(goal);
+
+        // 4. Delete associated milestones.
+        milestones.deleteByGoal(goal);
+
+        // 5. Delete the goal itself.
+        goals.delete(goal);
     }
 
     // The 404 for "no such goals" in one place
     // it's public and static so CheckInController can use it too.
     public static ResponseStatusException notFound(Long id){
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "No goal with id" + id);
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "No goal with id " + id);
     }
 }
